@@ -4,11 +4,24 @@ const dotenv = require('dotenv');
 const http = require('http');
 const { Server } = require('socket.io');
 const connectDB = require('./src_/config_/db');
+const { errorHandler, sanitizeServerErrors } = require('./src_/middleware_/errorHandler');
 
 dotenv.config();
 
-console.log("ENV FILE:", process.env.MONGO_URI);
 connectDB();
+
+const corsOrigin = process.env.CORS_ORIGIN;
+if (!corsOrigin) {
+  console.warn("CORS_ORIGIN is not set — refusing cross-origin requests until it is configured.");
+}
+const allowedOrigins = corsOrigin
+  ? corsOrigin.split(",").map((o) => o.trim()).filter(Boolean)
+  : [];
+
+const corsOptions = {
+  origin: allowedOrigins,
+  credentials: true,
+};
 
 const app = express();
 
@@ -17,14 +30,20 @@ app.use((req, res, next) => {
   next();
 });
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigins,
+    credentials: true,
+  },
+});
 // const {
 //     initializeSocket,
 // } = require("./socket/socket");
 
 // initializeSocket(server);
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
+app.use(sanitizeServerErrors);
 
 // Routes
 app.use('/auth', require('./src_/routes_/authRoutes'));
@@ -50,13 +69,13 @@ app.use(
 
 app.use(
   "/notifications",require('./src_/routes_/notificationRoutes')
-  
+
 );
 
 
 const redis = require("./src_/config_/redis");
 
-app.get("/test-redis", async (req, res) => {
+app.get("/test-redis", async (req, res, next) => {
   try {
     await redis.set("test", "Hello Redis");
 
@@ -67,12 +86,7 @@ app.get("/test-redis", async (req, res) => {
       value,
     });
   } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    next(error);
   }
 });
 
@@ -93,8 +107,7 @@ socket.on('disconnect', () => console.log('User disconnected'));
 
 app.get('/', (req, res) => res.send('Bryson Tyler Productions API Running'));
 
+app.use(errorHandler);
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-
-
-

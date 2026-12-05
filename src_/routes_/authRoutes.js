@@ -8,6 +8,10 @@ const upload = multer({
 });
 
 const auth = require("../middleware_/authMiddleware");
+const {
+    loginLimiter,
+    passwordResetLimiter,
+} = require("../middleware_/rateLimiters");
 
 const {
 
@@ -39,11 +43,11 @@ const {
 
 router.post("/register", register);
 
-router.post("/login", login);
+router.post("/login", loginLimiter, login);
 
-router.post("/forgot-password", forgotPassword);
+router.post("/forgot-password", passwordResetLimiter, forgotPassword);
 
-router.post("/reset-password/:token", resetPassword);
+router.post("/reset-password/:token", passwordResetLimiter, resetPassword);
 
 router.post(
     "/change-password",
