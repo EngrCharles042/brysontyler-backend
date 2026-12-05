@@ -380,27 +380,23 @@ exports.cancelCollaborationRequest = async (req, res) => {
     }
 };
 
-const redis = require("../config_/redis");
+const { getCache, setCache } = require("../utils_/cache");
 
 exports.discoverCreators = async (req, res) => {
   try {
     const cacheKey = "discover:creators";
 
-    // 1. Check Redis first
-    const cachedCreators = await redis.get(cacheKey);
+    const cachedCreators = await getCache(cacheKey);
 
     if (cachedCreators) {
-      const creators = JSON.parse(cachedCreators);
-
       return res.json({
         success: true,
-        count: creators.length,
-        creators,
+        count: cachedCreators.length,
+        creators: cachedCreators,
         source: "cache",
       });
     }
 
-    // 2. Redis doesn't have the data
     const creators = await User.find({
       role: "creator",
       _id: { $ne: req.user._id },
@@ -413,15 +409,8 @@ exports.discoverCreators = async (req, res) => {
       })
       .lean();
 
-    // 3. Save result in Redis
-    await redis.set(
-      cacheKey,
-      JSON.stringify(creators),
-      "EX",
-      300
-    );
+    await setCache(cacheKey, creators, 300);
 
-    // 4. Return result
     return res.json({
       success: true,
       count: creators.length,
