@@ -15,6 +15,23 @@ const client = axios.create({
  * Chain2Pay returns a `checkout_url` we redirect
  * the customer to. They settle in USDC on Polygon.
  */
+/**
+ * Unwrap Chain2Pay's { error: { type, message } } shape into
+ * a regular Error so Express controllers can surface err.message.
+ */
+const unwrapError = (err) => {
+    const chain2payMsg = err.response?.data?.error?.message;
+
+    if (chain2payMsg) {
+        const wrapped = new Error(chain2payMsg);
+        wrapped.statusCode = err.response?.status;
+        wrapped.chain2payErrorType = err.response?.data?.error?.type;
+        throw wrapped;
+    }
+
+    throw err;
+};
+
 exports.createInvoice = async ({
     amount,
     currency = "USD",
@@ -36,18 +53,24 @@ exports.createInvoice = async ({
         },
     };
 
-    const { data } = await client.post("/payments", payload);
-
-    return data;
+    try {
+        const { data } = await client.post("/payments", payload);
+        return data;
+    } catch (err) {
+        unwrapError(err);
+    }
 };
 
 /**
  * Fetch payment details by Chain2Pay id.
  */
 exports.getPayment = async (paymentId) => {
-    const { data } = await client.get(`/payments/${paymentId}`);
-
-    return data;
+    try {
+        const { data } = await client.get(`/payments/${paymentId}`);
+        return data;
+    } catch (err) {
+        unwrapError(err);
+    }
 };
 
 exports.getInvoice = exports.getPayment;
