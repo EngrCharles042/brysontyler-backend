@@ -91,13 +91,14 @@ bankTransfer: {
     type: String,
     enum: [
         "nowpayments",
+        "chain2pay",
         "paxum",
         "bank_transfer",
         "stripe",
         "flutterwave",
         "paystack",
     ],
-    default: "nowpayments",
+    default: "chain2pay",
 },
 
     orderId: {

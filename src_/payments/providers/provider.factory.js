@@ -1,4 +1,5 @@
 const nowpayments = require("./nowpayments.provider");
+const chain2pay = require("./chain2pay.provider");
 const paxum = require("./paxum.provider");
 
 /**
@@ -6,6 +7,7 @@ const paxum = require("./paxum.provider");
  */
 const providers = {
     nowpayments,
+    chain2pay,
     paxum,
 };
 
@@ -13,9 +15,9 @@ const providers = {
  * Returns the requested payment provider.
  *
  * Example:
- * const provider = resolveProvider("nowpayments");
+ * const provider = resolveProvider("chain2pay");
  */
-exports.resolveProvider = (providerName = "nowpayments") => {
+exports.resolveProvider = (providerName = "chain2pay") => {
 
     const key = String(providerName).toLowerCase();
 

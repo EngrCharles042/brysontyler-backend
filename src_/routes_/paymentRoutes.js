@@ -152,7 +152,20 @@ router.patch(
 
 /*
 =====================================
-Universal Webhooks
+Chain2Pay Webhook (GET)
+=====================================
+*/
+
+router.get(
+    "/webhook/chain2pay",
+    webhookController.handleChain2payWebhook
+);
+
+
+
+/*
+=====================================
+Universal Webhooks (POST)
 =====================================
 */
 
