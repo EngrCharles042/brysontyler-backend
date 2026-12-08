@@ -78,7 +78,7 @@ const UserSchema = new mongoose.Schema(
           "expired",
           "cancelled",
         ],
-        default: "inactive",
+        default: "active",
       },
 
       startDate: Date,
