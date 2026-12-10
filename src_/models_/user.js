@@ -144,6 +144,36 @@ const UserSchema = new mongoose.Schema(
       default: 0,
     },
 
+    freeTrial: {
+      type: Boolean,
+      default: false,
+    },
+
+    trialDays: {
+      type: Number,
+      default: 0,
+    },
+
+    acceptTips: {
+      type: Boolean,
+      default: true,
+    },
+
+    privateMessages: {
+      type: Boolean,
+      default: true,
+    },
+
+    livestreamAccess: {
+      type: Boolean,
+      default: true,
+    },
+
+    downloadableContent: {
+      type: Boolean,
+      default: false,
+    },
+
     // ==========================
     // WALLET
     // ==========================

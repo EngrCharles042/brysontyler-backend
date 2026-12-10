@@ -352,34 +352,77 @@ console.log(subscribers);
 };
 
 exports.updateSubscriptionPrice = async (req, res) => {
-  console.log("===== UPDATE PRICE HIT =====");
-  console.log(req.body);
-  console.log(req.user);
-
   try {
-    const { price } = req.body;
+    const {
+      price,
+      freeTrial,
+      trialDays,
+      acceptTips,
+      privateMessages,
+      livestreamAccess,
+      downloadableContent,
+    } = req.body;
 
-    if (!price || Number(price) <= 0) {
+    const update = {};
+
+    if (price !== undefined) {
+      const numericPrice = Number(price);
+
+      if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid subscription price is required.",
+        });
+      }
+
+      update.subscriptionPrice = numericPrice;
+    }
+
+    if (freeTrial !== undefined) {
+      update.freeTrial = Boolean(freeTrial);
+    }
+
+    if (trialDays !== undefined) {
+      const days = Number(trialDays);
+
+      if (!Number.isFinite(days) || days < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Trial days must be a positive number.",
+        });
+      }
+
+      update.trialDays = days;
+    }
+
+    if (acceptTips !== undefined) update.acceptTips = Boolean(acceptTips);
+    if (privateMessages !== undefined) update.privateMessages = Boolean(privateMessages);
+    if (livestreamAccess !== undefined) update.livestreamAccess = Boolean(livestreamAccess);
+    if (downloadableContent !== undefined) update.downloadableContent = Boolean(downloadableContent);
+
+    if (!Object.keys(update).length) {
       return res.status(400).json({
         success: false,
-        message: "Valid subscription price is required.",
+        message: "No settings provided.",
       });
     }
 
     const creator = await User.findByIdAndUpdate(
       req.user._id,
-      {
-        subscriptionPrice: Number(price),
-      },
-      {
-        new: true,
-      }
+      update,
+      { new: true }
     );
 
     return res.json({
       success: true,
-      message: "Subscription price updated.",
+      message: "Subscription settings updated.",
       subscriptionPrice: creator.subscriptionPrice,
+      freeTrial: creator.freeTrial,
+      trialDays: creator.trialDays,
+      acceptTips: creator.acceptTips,
+      privateMessages: creator.privateMessages,
+      livestreamAccess: creator.livestreamAccess,
+      downloadableContent: creator.downloadableContent,
     });
   } catch (err) {
     return res.status(500).json({
