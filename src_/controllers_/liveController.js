@@ -5,7 +5,20 @@ const LiveSession = require("../models_/liveSession");
 exports.createLiveSession = async (req, res) => {
     try {
 
-        const { title } = req.body;
+        const {
+            title,
+            description,
+            category,
+            visibility,
+            price,
+            scheduled,
+            scheduledDate,
+            scheduledTime,
+            allowChat,
+            allowRecording,
+            notifyFollowers,
+            tags,
+        } = req.body;
 
         if (!title) {
             return res.status(400).json({
@@ -43,10 +56,25 @@ exports.createLiveSession = async (req, res) => {
 
         const jwt = await token.toJwt();
 
+        const isScheduled = Boolean(scheduled);
+
         const session = await LiveSession.create({
             creatorId: req.user._id,
             roomName,
-            title
+            title,
+            ...(description !== undefined && { description }),
+            ...(category && { category }),
+            ...(visibility && { visibility }),
+            ...(price !== undefined && { price: Number(price) || 0 }),
+            scheduled: isScheduled,
+            ...(scheduledDate && { scheduledDate }),
+            ...(scheduledTime && { scheduledTime }),
+            ...(allowChat !== undefined && { allowChat }),
+            ...(allowRecording !== undefined && { allowRecording }),
+            ...(notifyFollowers !== undefined && { notifyFollowers }),
+            ...(Array.isArray(tags) && { tags }),
+            status: isScheduled ? "scheduled" : "live",
+            isLive: !isScheduled,
         });
 
         res.status(201).json({
@@ -162,6 +190,9 @@ exports.joinLiveSession = async (req, res) => {
             });
         }
 
+        const isOwner =
+            session.creatorId.toString() === req.user._id.toString();
+
         const token = new AccessToken(
             process.env.LIVEKIT_API_KEY,
             process.env.LIVEKIT_API_SECRET,
@@ -173,18 +204,20 @@ exports.joinLiveSession = async (req, res) => {
         token.addGrant({
             roomJoin: true,
             room: session.roomName,
-            canPublish: false,
+            canPublish: isOwner,
             canSubscribe: true
         });
 
-        session.viewers += 1;
-
-        await session.save();
+        if (!isOwner) {
+            session.viewers += 1;
+            await session.save();
+        }
 
         res.json({
             success: true,
             token: await token.toJwt(),
-            roomName: session.roomName
+            roomName: session.roomName,
+            isOwner
         });
 
     } catch (error) {
