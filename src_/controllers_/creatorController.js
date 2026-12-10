@@ -1,6 +1,26 @@
 const Content = require('../models_/content');
 const User = require("../models_/user");
 const Subscription = require("../models_/subscription");
+const Payment = require("../models_/payment");
+
+async function sumCreatorEarnings(creatorId) {
+    const result = await Payment.aggregate([
+        {
+            $match: {
+                creatorId: new (require("mongoose").Types.ObjectId)(creatorId),
+                paymentStatus: "finished",
+            },
+        },
+        {
+            $group: {
+                _id: null,
+                total: { $sum: "$amount" },
+            },
+        },
+    ]);
+
+    return result[0]?.total || 0;
+}
 
 
 
@@ -17,6 +37,8 @@ exports.getDashboard = async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(5);
 
+        const totalEarnings = await sumCreatorEarnings(req.user._id);
+
         res.json({
             success: true,
             creator: {
@@ -28,7 +50,7 @@ exports.getDashboard = async (req, res) => {
                 isKYCVerified: req.user.isKYCVerified
             },
             totalContent,
-            totalEarnings: 12450, // TODO: Replace with Payment aggregation
+            totalEarnings,
             recentContent
         });
 
@@ -134,11 +156,19 @@ exports.getAnalytics = async (req, res) => {
             creatorId: req.user._id
         });
 
+        const totalEarnings = await sumCreatorEarnings(req.user._id);
+
+        const totalSubscribers = await Subscription.countDocuments({
+            creatorId: req.user._id,
+            status: "active"
+        });
+
         res.json({
             success: true,
             analytics: {
                 totalContent,
-                totalEarnings: 12450,
+                totalEarnings,
+                totalSubscribers,
                 coinBalance: req.user.coinBalance
             }
         });
