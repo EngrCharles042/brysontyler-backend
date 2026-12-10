@@ -2,9 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const http = require('http');
-const { Server } = require('socket.io');
 const connectDB = require('./src_/config_/db');
 const { errorHandler, sanitizeServerErrors } = require('./src_/middleware_/errorHandler');
+const { initializeSocket } = require('./src_/socket/socket');
 
 dotenv.config();
 
@@ -30,17 +30,7 @@ app.use((req, res, next) => {
   next();
 });
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    credentials: true,
-  },
-});
-// const {
-//     initializeSocket,
-// } = require("./socket/socket");
-
-// initializeSocket(server);
+initializeSocket(server);
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(sanitizeServerErrors);
@@ -95,15 +85,6 @@ const {
 } = require("./src_/services/emailService");
 
 verifyEmailConnection();
-// WebSocket Chat
-io.on('connection', (socket) => {
-console.log('User connected:', socket.id);
-socket.on('join-room', (roomId) => socket.join(roomId));
-socket.on('send-message', ({ roomId, message, user }) => {
-io.to(roomId).emit('receive-message', { message, user });
-});
-socket.on('disconnect', () => console.log('User disconnected'));
-});
 
 app.get('/', (req, res) => res.send('Bryson Tyler Productions API Running'));
 

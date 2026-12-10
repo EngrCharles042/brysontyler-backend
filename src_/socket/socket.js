@@ -59,6 +59,8 @@ function initializeSocket(server) {
             Array.from(onlineUsers.keys())
         );
 
+        registerLiveRoomHandlers(socket);
+
         socket.on("disconnect", () => {
 
             onlineUsers.delete(socket.userId);
@@ -73,6 +75,116 @@ function initializeSocket(server) {
                 socket.userId
             );
         });
+    });
+}
+
+const LIVE_ROOM_PREFIX = "live:";
+const liveRoomMembers = new Map();
+
+function roomKey(sessionId) {
+    return `${LIVE_ROOM_PREFIX}${sessionId}`;
+}
+
+function broadcastViewers(sessionId) {
+    if (!io) return;
+
+    const members = liveRoomMembers.get(sessionId) || new Map();
+    const viewers = Array.from(members.values());
+
+    io.to(roomKey(sessionId)).emit("viewers:update", viewers);
+
+    io.to(roomKey(sessionId)).emit("viewers:count", viewers.length);
+}
+
+function registerLiveRoomHandlers(socket) {
+
+    const joinedRooms = new Set();
+
+    const join = ({ sessionId, user }) => {
+        if (!sessionId) return;
+
+        socket.join(roomKey(sessionId));
+        joinedRooms.add(sessionId);
+
+        if (!liveRoomMembers.has(sessionId)) {
+            liveRoomMembers.set(sessionId, new Map());
+        }
+
+        liveRoomMembers.get(sessionId).set(socket.userId, {
+            userId: socket.userId,
+            name: user?.name || "Guest",
+            avatar: user?.avatar || "",
+            role: user?.role || "fan",
+        });
+
+        broadcastViewers(sessionId);
+    };
+
+    const leave = ({ sessionId }) => {
+        if (!sessionId) return;
+
+        socket.leave(roomKey(sessionId));
+        joinedRooms.delete(sessionId);
+
+        const members = liveRoomMembers.get(sessionId);
+
+        if (members) {
+            members.delete(socket.userId);
+
+            if (members.size === 0) {
+                liveRoomMembers.delete(sessionId);
+            }
+        }
+
+        broadcastViewers(sessionId);
+    };
+
+    socket.on("live:join", join);
+    socket.on("creator:join", join);
+
+    socket.on("live:leave", leave);
+    socket.on("creator:leave", leave);
+
+    socket.on("live:chat", ({ sessionId, message, user }) => {
+        if (!sessionId || !message?.trim()) return;
+
+        io.to(roomKey(sessionId)).emit("chat:new", {
+            id: `${Date.now()}-${socket.userId}`,
+            sessionId,
+            userId: socket.userId,
+            user: {
+                name: user?.name || "Anonymous",
+                avatar: user?.avatar || "",
+                role: user?.role || "fan",
+            },
+            text: message.trim(),
+            createdAt: new Date().toISOString(),
+        });
+    });
+
+    socket.on("live:tip", ({ sessionId, tip }) => {
+        if (!sessionId || !tip) return;
+
+        io.to(roomKey(sessionId)).emit("tips:new", {
+            ...tip,
+            createdAt: new Date().toISOString(),
+        });
+    });
+
+    socket.on("disconnect", () => {
+        for (const sessionId of joinedRooms) {
+            const members = liveRoomMembers.get(sessionId);
+
+            if (members) {
+                members.delete(socket.userId);
+
+                if (members.size === 0) {
+                    liveRoomMembers.delete(sessionId);
+                }
+            }
+
+            broadcastViewers(sessionId);
+        }
     });
 }
 

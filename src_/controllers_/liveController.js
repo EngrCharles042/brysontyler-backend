@@ -43,7 +43,8 @@ exports.createLiveSession = async (req, res) => {
             process.env.LIVEKIT_API_KEY,
             process.env.LIVEKIT_API_SECRET,
             {
-                identity: req.user.name
+                identity: req.user._id.toString(),
+                name: req.user.name
             }
         );
 
@@ -197,7 +198,8 @@ exports.joinLiveSession = async (req, res) => {
             process.env.LIVEKIT_API_KEY,
             process.env.LIVEKIT_API_SECRET,
             {
-                identity: req.user.name
+                identity: req.user._id.toString(),
+                name: req.user.name
             }
         );
 
