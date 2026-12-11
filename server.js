@@ -32,7 +32,13 @@ app.use((req, res, next) => {
 const server = http.createServer(app);
 initializeSocket(server);
 app.use(cors(corsOptions));
-app.use(express.json());
+app.use(
+    express.json({
+        verify: (req, _res, buf) => {
+            req.rawBody = buf.toString("utf8");
+        },
+    })
+);
 app.use(sanitizeServerErrors);
 
 // Routes

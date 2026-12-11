@@ -1,4 +1,47 @@
 const axios = require ("axios");
+const crypto = require("crypto");
+
+function verifyDiditSignature(req) {
+    const secret = process.env.DIDIT_WEBHOOK_SECRET;
+
+    // Verification is opt-in: if no secret is configured, skip with a warning
+    // so existing dev setups keep working. In production, set the secret.
+    if (!secret) {
+        console.warn(
+            "DIDIT_WEBHOOK_SECRET not set — webhook signatures are NOT being verified."
+        );
+        return true;
+    }
+
+    const signature = req.get("X-Signature") || req.get("x-signature");
+    const timestamp = req.get("X-Timestamp") || req.get("x-timestamp");
+
+    if (!signature || !req.rawBody) {
+        return false;
+    }
+
+    // Reject replays older than 5 minutes
+    if (timestamp) {
+        const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+        if (!Number.isFinite(age) || age > 300) {
+            return false;
+        }
+    }
+
+    const expected = crypto
+        .createHmac("sha256", secret)
+        .update(req.rawBody)
+        .digest("hex");
+
+    const given = Buffer.from(signature, "hex");
+    const want = Buffer.from(expected, "hex");
+
+    if (given.length !== want.length) {
+        return false;
+    }
+
+    return crypto.timingSafeEqual(given, want);
+}
 
 exports.startKYC = async (req, res) => {
     try {
@@ -82,8 +125,10 @@ const User = require("../models_/user");
 exports.diditWebhook = async (req, res) => {
     try {
 
-        console.log("DIDIT WEBHOOK RECEIVED");
-        console.log(req.body);
+        if (!verifyDiditSignature(req)) {
+            console.warn("DIDIT webhook rejected: invalid signature");
+            return res.sendStatus(401);
+        }
 
         const status = (
             req.body.status ||
@@ -133,9 +178,6 @@ exports.diditWebhook = async (req, res) => {
         }
 
         await user.save();
-        console.log(user);
-
-        console.log("UPDATED USER:", user.didit.status);
 
         res.sendStatus(200);
 
