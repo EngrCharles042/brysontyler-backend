@@ -114,8 +114,17 @@ exports.startKYC = async (req, res) => {
 
         console.error(error.response?.data || error);
 
+        const diditError = error.response?.data;
+        const message =
+            diditError?.detail ||
+            diditError?.message ||
+            (typeof diditError === "string" ? diditError : null) ||
+            error.message ||
+            "Unable to start KYC session.";
+
         return res.status(500).json({
-            error: error.response?.data || error.message
+            error: message,
+            diditDetails: diditError,
         });
 
     }
@@ -128,6 +137,13 @@ exports.diditWebhook = async (req, res) => {
         if (!verifyDiditSignature(req)) {
             console.warn("DIDIT webhook rejected: invalid signature");
             return res.sendStatus(401);
+        }
+
+        // DIDIT's "Send test event" uses a fake vendor_data that isn't
+        // a real user. Signature already passed, so acknowledge and exit.
+        if (req.body.metadata?.test_webhook) {
+            console.log("DIDIT test webhook received — signature OK");
+            return res.sendStatus(200);
         }
 
         const status = (
