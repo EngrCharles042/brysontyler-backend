@@ -1708,12 +1708,71 @@ exports.getAllCreators = async (req, res) => {
         })
         .lean();
 
+    const creatorIds = creators.map((c) => c._id);
+
+    const [subscriberCounts, contentCounts] = await Promise.all([
+      Subscription.aggregate([
+        {
+          $match: {
+            creatorId: { $in: creatorIds },
+            status: "active",
+          },
+        },
+        {
+          $group: {
+            _id: "$creatorId",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Content.aggregate([
+        {
+          $match: {
+            creatorId: { $in: creatorIds },
+            ownerType: "creator",
+            status: "published",
+          },
+        },
+        {
+          $group: {
+            _id: "$creatorId",
+            videos: {
+              $sum: {
+                $cond: [{ $eq: ["$mediaType", "video"] }, 1, 0],
+              },
+            },
+            images: {
+              $sum: {
+                $cond: [{ $eq: ["$mediaType", "image"] }, 1, 0],
+              },
+            },
+          },
+        },
+      ]),
+    ]);
+
+    const subMap = new Map(
+      subscriberCounts.map((s) => [String(s._id), s.count])
+    );
+    const contentMap = new Map(
+      contentCounts.map((c) => [
+        String(c._id),
+        { videos: c.videos, images: c.images },
+      ])
+    );
+
+    const enrichedCreators = creators.map((c) => ({
+      ...c,
+      subscribersCount: subMap.get(String(c._id)) || 0,
+      videosCount: contentMap.get(String(c._id))?.videos || 0,
+      imagesCount: contentMap.get(String(c._id))?.images || 0,
+    }));
 
     const responseData = {
 
       success: true,
 
-      creators,
+      creators: enrichedCreators,
 
     };
 
