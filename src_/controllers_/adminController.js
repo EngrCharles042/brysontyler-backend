@@ -1517,6 +1517,21 @@ exports.getPendingCreators = async (req, res) => {
         .lean();
 
 
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const [approvedToday, rejectedTotal] = await Promise.all([
+      User.countDocuments({
+        role: "creator",
+        "creatorApproval.status": "approved",
+        "creatorApproval.reviewedAt": { $gte: startOfToday },
+      }),
+      User.countDocuments({
+        role: "creator",
+        "creatorApproval.status": "rejected",
+      }),
+    ]);
+
     const responseData = {
 
       success: true,
@@ -1525,6 +1540,10 @@ exports.getPendingCreators = async (req, res) => {
         creators.length,
 
       creators,
+
+      approvedToday,
+
+      rejectedTotal,
 
     };
 
