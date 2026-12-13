@@ -17,6 +17,7 @@ const {
     getMemberships,
     deleteUser,
     getReviewedContent,
+    markNotificationRead,
 } = require("../controllers_/adminController");
 
 const {
@@ -44,6 +45,7 @@ const auth = require('../middleware_/authMiddleware');
 const role = require('../middleware_/roleMiddleware');
 
 router.get('/stats', auth, role(['admin']), getStats);
+router.post('/notifications/:id/read', auth, role(['admin']), markNotificationRead);
 router.get('/users', auth, role(['admin']), getAllUsers);
 router.get('/content', auth, role(['admin']), getAllContent);
 

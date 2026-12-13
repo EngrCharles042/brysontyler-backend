@@ -287,6 +287,16 @@ const UserSchema = new mongoose.Schema(
 
       verifiedAt: Date,
     },
+
+    // ==========================
+    // ADMIN
+    // ==========================
+
+    adminReadNotifications: [
+      {
+        type: String,
+      },
+    ],
   },
   {
     timestamps: true,

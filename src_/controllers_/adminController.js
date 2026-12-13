@@ -69,8 +69,24 @@ const invalidateAdminCache = async () => {
 // GET ADMIN STATS
 // ============================================================
 
+const applyAdminReadState = (notifications, readIds) => {
+  const readSet = new Set(readIds || []);
+  return notifications.map((n) => ({
+    ...n,
+    unread: !readSet.has(n.id),
+  }));
+};
+
 exports.getStats = async (req, res) => {
   try {
+
+    // Per-admin read state is overlaid on top of (optionally cached)
+    // notifications, so marking one read affects only this admin and
+    // doesn't invalidate the shared cache.
+    const admin = await User.findById(req.user._id)
+      .select("adminReadNotifications")
+      .lean();
+    const readIds = admin?.adminReadNotifications || [];
 
     // --------------------------------------------------------
     // CHECK REDIS CACHE
@@ -82,7 +98,13 @@ exports.getStats = async (req, res) => {
 
       console.log("⚡ Admin stats served from Redis");
 
-      return res.json(cachedStats);
+      return res.json({
+        ...cachedStats,
+        notifications: applyAdminReadState(
+          cachedStats.notifications || [],
+          readIds
+        ),
+      });
 
     }
 
@@ -470,9 +492,13 @@ exports.getStats = async (req, res) => {
     );
 
 
-    return res.json(
-      responseData
-    );
+    return res.json({
+      ...responseData,
+      notifications: applyAdminReadState(
+        responseData.notifications,
+        readIds
+      ),
+    });
 
   } catch (err) {
 
@@ -3347,6 +3373,30 @@ exports.leaveAdminLiveSession = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: err.message,
+    });
+  }
+};
+exports.markNotificationRead = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        error: "Notification id is required.",
+      });
+    }
+
+    await User.updateOne(
+      { _id: req.user._id },
+      { $addToSet: { adminReadNotifications: id } }
+    );
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err.message,
     });
   }
 };
