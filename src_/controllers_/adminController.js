@@ -2649,7 +2649,23 @@ exports.getAdminReports = async (req, res) => {
             _id: "$creatorId",
 
             videos: {
-              $sum: 1,
+              $sum: {
+                $cond: [
+                  { $eq: ["$mediaType", "video"] },
+                  1,
+                  0,
+                ],
+              },
+            },
+
+            images: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$mediaType", "image"] },
+                  1,
+                  0,
+                ],
+              },
             },
 
             views: {
@@ -2686,6 +2702,8 @@ exports.getAdminReports = async (req, res) => {
             },
 
             videos: 1,
+
+            images: 1,
 
             views: 1,
           },
