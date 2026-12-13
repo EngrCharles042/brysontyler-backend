@@ -18,6 +18,7 @@ const {
     deleteUser,
     getReviewedContent,
     markNotificationRead,
+    deleteContent,
 } = require("../controllers_/adminController");
 
 const {
@@ -59,6 +60,8 @@ router.patch("/content/:id/reject", auth, role(["admin"]), rejectContent);
 router.patch("/content/:id/request-changes", auth, role(["admin"]), requestChanges);
 
 router.post("/content/publish", auth, role(["admin"]), publishScheduledContent);
+
+router.delete("/content/:id", auth, role(["admin"]), deleteContent);
 
 router.patch(
     "/creators/:id/approve",

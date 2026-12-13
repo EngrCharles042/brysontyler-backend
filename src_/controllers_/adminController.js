@@ -3496,3 +3496,38 @@ exports.markNotificationRead = async (req, res) => {
     });
   }
 };
+
+
+// ============================================================
+// DELETE CONTENT
+// ============================================================
+
+exports.deleteContent = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const content = await Content.findById(id);
+
+    if (!content) {
+      return res.status(404).json({
+        success: false,
+        error: "Content not found.",
+      });
+    }
+
+    await Content.deleteOne({ _id: id });
+
+    await invalidateAdminCache();
+
+    return res.json({
+      success: true,
+      message: "Content deleted.",
+    });
+  } catch (err) {
+    console.error("DELETE CONTENT ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
