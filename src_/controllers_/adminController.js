@@ -18,6 +18,8 @@ const {
   creatorRejectedEmail,
 } = require("../services/emailService");
 
+const { sendEmail } = require("../utils_/mailer");
+
 
 // ============================================================
 // CACHE KEYS
@@ -1610,50 +1612,47 @@ exports.getAllFans = async (req, res) => {
     }
 
 
-    const fans =
-      await User.find({
+    const fans = await User.find({ role: "fan" })
+      .select("-password")
+      .sort({ createdAt: -1 })
+      .lean();
 
-        role:
-          "fan",
+    const fanIds = fans.map((f) => f._id);
 
-      })
-        .select("-password")
-        .sort({
-          createdAt: -1,
-        })
-        .lean();
+    const spendByUser = await Payment.aggregate([
+      {
+        $match: {
+          userId: { $in: fanIds },
+          paymentStatus: "finished",
+        },
+      },
+      {
+        $group: {
+          _id: "$userId",
+          totalSpent: { $sum: "$amount" },
+        },
+      },
+    ]);
 
+    const spendMap = new Map(
+      spendByUser.map((s) => [String(s._id), s.totalSpent])
+    );
+
+    const enrichedFans = fans.map((f) => ({
+      ...f,
+      totalSpent: spendMap.get(String(f._id)) || 0,
+    }));
 
     const responseData = {
-
       success: true,
-
-      fans,
-
+      fans: enrichedFans,
     };
 
+    await setCache(CACHE_KEYS.FANS, responseData, CACHE_TTL.LISTS);
 
-    await setCache(
-
-      CACHE_KEYS.FANS,
-
-      responseData,
-
-      CACHE_TTL.LISTS
-
-    );
-
-
-    return res.json(
-      responseData
-    );
-
+    return res.json(responseData);
   } catch (err) {
-
-    console.error(
-      "GET ALL FANS ERROR:",
-      err
-    );
+    console.error("GET ALL FANS ERROR:", err);
 
     return res.status(500).json({
 
@@ -3525,6 +3524,136 @@ exports.deleteContent = async (req, res) => {
     });
   } catch (err) {
     console.error("DELETE CONTENT ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+
+// ============================================================
+// SUSPEND / UNSUSPEND USER
+// ============================================================
+
+exports.suspendUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: "User not found.",
+      });
+    }
+
+    if (user.role === "admin") {
+      return res.status(403).json({
+        success: false,
+        error: "Cannot suspend an admin account.",
+      });
+    }
+
+    user.isSuspended = true;
+    user.suspendedAt = new Date();
+    user.suspensionReason = reason || "";
+    await user.save();
+
+    await invalidateAdminCache();
+
+    return res.json({
+      success: true,
+      message: "User suspended.",
+    });
+  } catch (err) {
+    console.error("SUSPEND USER ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+exports.unsuspendUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: "User not found.",
+      });
+    }
+
+    user.isSuspended = false;
+    user.suspendedAt = undefined;
+    user.suspensionReason = "";
+    await user.save();
+
+    await invalidateAdminCache();
+
+    return res.json({
+      success: true,
+      message: "User unsuspended.",
+    });
+  } catch (err) {
+    console.error("UNSUSPEND USER ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+
+// ============================================================
+// SEND EMAIL TO USER
+// ============================================================
+
+exports.sendUserEmail = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { subject, body } = req.body || {};
+
+    if (!subject?.trim() || !body?.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: "Subject and body are required.",
+      });
+    }
+
+    const user = await User.findById(id).select("email name");
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: "User not found.",
+      });
+    }
+
+    const html = `
+      <div style="font-family:Arial,sans-serif;background:#0b0b0b;padding:32px;color:#e5e5e5;">
+        <h2 style="color:#f59e0b;margin:0 0 16px;">${subject}</h2>
+        <p style="line-height:1.7;white-space:pre-wrap;color:#d4d4d8;">${body}</p>
+        <hr style="border:none;border-top:1px solid #27272a;margin:32px 0;" />
+        <p style="font-size:12px;color:#71717a;">Message from the Bryson Tyler admin team.</p>
+      </div>
+    `;
+
+    await sendEmail({
+      to: user.email,
+      subject,
+      html,
+    });
+
+    return res.json({
+      success: true,
+      message: "Email sent.",
+    });
+  } catch (err) {
+    console.error("SEND USER EMAIL ERROR:", err);
     return res.status(500).json({
       success: false,
       error: err.message,

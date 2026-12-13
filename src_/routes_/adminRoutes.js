@@ -19,6 +19,9 @@ const {
     getReviewedContent,
     markNotificationRead,
     deleteContent,
+    suspendUser,
+    unsuspendUser,
+    sendUserEmail,
 } = require("../controllers_/adminController");
 
 const {
@@ -131,6 +134,12 @@ router.delete(
   role(["admin"]),
   deleteUser
 );
+
+router.patch("/users/:id/suspend", auth, role(["admin"]), suspendUser);
+
+router.patch("/users/:id/unsuspend", auth, role(["admin"]), unsuspendUser);
+
+router.post("/users/:id/email", auth, role(["admin"]), sendUserEmail);
 
 router.get(
   "/content/reviewed",

@@ -31,6 +31,18 @@ const UserSchema = new mongoose.Schema(
       default: "fan",
     },
 
+    isSuspended: {
+      type: Boolean,
+      default: false,
+    },
+
+    suspendedAt: Date,
+
+    suspensionReason: {
+      type: String,
+      default: "",
+    },
+
     // ==========================
     // PROFILE
     // ==========================
