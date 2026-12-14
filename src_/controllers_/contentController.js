@@ -15,6 +15,8 @@ const {
   deleteCacheByPattern,
 } = require("../utils_/cache");
 
+const { getSettings } = require("../utils_/platformSettings");
+
 const CACHE_KEYS = {
   CONTENT: "admin:content",
   REVIEWED_CONTENT: "admin:reviewed-content",
@@ -237,6 +239,8 @@ for (const model of externalModels) {
     --------------------------------
     */
 
+    const platform = await getSettings();
+
     const content =
       await Content.create({
         creatorId:
@@ -275,7 +279,9 @@ for (const model of externalModels) {
           null,
 
         status:
-          "pending_review",
+          platform.autoApproveContent
+            ? "published"
+            : "pending_review",
 
         featured:
           req.body.featured ===

@@ -46,6 +46,12 @@ const {
   leaveAdminLiveSession,
 } = require("../controllers_/adminController");
 
+const {
+  getPlatformSettings,
+  updatePlatformSettings,
+  getSystemStatus,
+} = require("../controllers_/settingsController");
+
 const auth = require('../middleware_/authMiddleware');
 const role = require('../middleware_/roleMiddleware');
 
@@ -284,6 +290,32 @@ router.post(
   role(["admin"]),
   leaveAdminLiveSession
 );
+
+// =====================================
+// PLATFORM SETTINGS
+// =====================================
+
+router.get(
+  "/settings",
+  auth,
+  role(["admin"]),
+  getPlatformSettings
+);
+
+router.patch(
+  "/settings",
+  auth,
+  role(["admin"]),
+  updatePlatformSettings
+);
+
+router.get(
+  "/settings/system-status",
+  auth,
+  role(["admin"]),
+  getSystemStatus
+);
+
 module.exports = router;
 
 

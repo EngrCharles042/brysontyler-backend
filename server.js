@@ -41,6 +41,8 @@ app.use(
 );
 app.use(sanitizeServerErrors);
 
+app.use(require('./src_/middleware_/maintenance'));
+
 // Routes
 app.use('/auth', require('./src_/routes_/authRoutes'));
 app.use('/content', require('./src_/routes_/contentRoutes'));

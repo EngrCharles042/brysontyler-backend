@@ -23,13 +23,24 @@ const verifyEmailConnection = async () => {
     console.error(err.message);
   }
 };
+ const { getSettings } = require("../utils_/platformSettings");
+
  const sendEmail = async ({
   to,
   subject,
   html,
   text,
+  transactional = false,
 }) => {
   try {
+    if (!transactional) {
+      const platform = await getSettings();
+      if (!platform.emailNotifications) {
+        console.log(`[emailService] suppressed (emailNotifications off): ${subject}`);
+        return { suppressed: true };
+      }
+    }
+
     const info = await transporter.sendMail({
       from:
         process.env.EMAIL_FROM ||
@@ -121,6 +132,7 @@ const forgotPasswordEmail = async (user, resetLink) => {
     to: user.email,
     subject: "Reset Your Password",
     html: forgotPasswordTemplate(user, resetLink),
+    transactional: true,
   });
 };
 const creatorApprovedEmail = async (user) => {

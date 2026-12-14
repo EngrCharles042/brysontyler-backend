@@ -22,6 +22,23 @@ if (!name || !email || !password) {
     });
 }
 
+const { getSettings: getPlatformSettings } = require("../utils_/platformSettings");
+const platform = await getPlatformSettings();
+
+const requestedRole = role || "fan";
+
+if (requestedRole === "creator" && !platform.creatorRegistration) {
+    return res.status(403).json({
+        error: "Creator registration is currently disabled."
+    });
+}
+
+if (requestedRole === "fan" && !platform.allowFreeRegistration) {
+    return res.status(403).json({
+        error: "New fan registrations are currently disabled."
+    });
+}
+
 const cleanName = name.trim();
 const cleanEmail = email.toLowerCase().trim();
 const existingUser = await User.findOne({
@@ -41,7 +58,11 @@ const user = new User({
     name: cleanName,
     email: cleanEmail,
     password: hashedPassword,
-    role: role || "fan"
+    role: requestedRole,
+    membership: {
+        plan: requestedRole === "fan" ? platform.defaultMembership : "FREE",
+        status: "active",
+    },
 });
 if (!name || !email || !password) {
     return res.status(400).json({
@@ -376,7 +397,9 @@ user.creatorApproval.status
     const {
   creatorApplicationReceived,
   notifyAdminCreatorApplication,
+  creatorApprovedEmail,
 } = require("../services/emailService");
+const { getSettings } = require("../utils_/platformSettings");
 exports.submitCreatorApplication = async (req, res) => {
 
     try {
@@ -401,15 +424,29 @@ exports.submitCreatorApplication = async (req, res) => {
 
 };
 
-user.creatorApproval.status = "pending";
+const platform = await getSettings();
+
+if (platform.autoApproveCreators) {
+  user.creatorApproval = {
+    ...(user.creatorApproval?.toObject?.() || user.creatorApproval || {}),
+    status: "approved",
+    reviewedAt: new Date(),
+    rejectionReason: "",
+  };
+} else {
+  user.creatorApproval.status = "pending";
+}
 
         await user.save();
-    
+
 
 try {
-  await creatorApplicationReceived(user);
-
-  await notifyAdminCreatorApplication(user);
+  if (platform.autoApproveCreators) {
+    await creatorApprovedEmail(user);
+  } else {
+    await creatorApplicationReceived(user);
+    await notifyAdminCreatorApplication(user);
+  }
 } catch (err) {
   console.log(err);
 }
@@ -418,8 +455,9 @@ try {
 
             success: true,
 
-            message:
-                "Creator verification submitted."
+            message: platform.autoApproveCreators
+                ? "Creator application auto-approved."
+                : "Creator verification submitted."
 
         });
 

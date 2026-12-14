@@ -13,6 +13,7 @@ const upload = multer({
 
 const auth = require("../middleware_/authMiddleware");
 const role = require("../middleware_/roleMiddleware");
+const enforceUploadSize = require("../middleware_/enforceUploadSize");
 
 const {
     uploadContent,
@@ -37,6 +38,7 @@ router.post(
   "/upload",
   auth,
   upload.any(),
+  enforceUploadSize,
   uploadContent
 );
 
@@ -48,6 +50,7 @@ router.post(
   "/upload-images",
   auth,
   upload.array("images", 20),
+  enforceUploadSize,
   uploadCreatorImages
 );
 
@@ -77,6 +80,7 @@ router.post(
       next();
     });
   },
+  enforceUploadSize,
   uploadBrandContent
 );
 router.post(
@@ -84,6 +88,7 @@ router.post(
   auth,
   role(["admin"]),
   upload.array("images", 20),
+  enforceUploadSize,
   uploadBrandGallery
 );
 router.get(
