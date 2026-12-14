@@ -4,9 +4,7 @@ const User = require("../models_/user");
 
 const SAFE_PATH_PREFIXES = [
   "/admin",
-  "/auth/login",
-  "/auth/me",
-  "/auth/logout",
+  "/auth",
   "/webhooks",
   "/test-redis",
 ];
