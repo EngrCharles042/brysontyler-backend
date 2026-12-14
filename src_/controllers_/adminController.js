@@ -3498,6 +3498,37 @@ exports.markNotificationRead = async (req, res) => {
 
 
 // ============================================================
+// MARK ALL NOTIFICATIONS READ
+// ============================================================
+
+exports.markAllNotificationsRead = async (req, res) => {
+  try {
+    const { ids } = req.body || {};
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "A non-empty ids array is required.",
+      });
+    }
+
+    await User.updateOne(
+      { _id: req.user._id },
+      { $addToSet: { adminReadNotifications: { $each: ids } } }
+    );
+
+    return res.json({ success: true, count: ids.length });
+  } catch (err) {
+    console.error("MARK ALL NOTIFICATIONS READ ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+
+// ============================================================
 // DELETE CONTENT
 // ============================================================
 

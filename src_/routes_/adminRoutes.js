@@ -18,6 +18,7 @@ const {
     deleteUser,
     getReviewedContent,
     markNotificationRead,
+    markAllNotificationsRead,
     deleteContent,
     suspendUser,
     unsuspendUser,
@@ -50,6 +51,7 @@ const role = require('../middleware_/roleMiddleware');
 
 router.get('/stats', auth, role(['admin']), getStats);
 router.post('/notifications/:id/read', auth, role(['admin']), markNotificationRead);
+router.post('/notifications/read-all', auth, role(['admin']), markAllNotificationsRead);
 router.get('/users', auth, role(['admin']), getAllUsers);
 router.get('/content', auth, role(['admin']), getAllContent);
 
