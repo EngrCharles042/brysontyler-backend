@@ -45,6 +45,7 @@ app.use(require('./src_/middleware_/maintenance'));
 
 // Routes
 app.use('/auth', require('./src_/routes_/authRoutes'));
+app.use('/public', require('./src_/routes_/publicRoutes'));
 app.use('/content', require('./src_/routes_/contentRoutes'));
 app.use('/kyc', require('./src_/routes_/kycRoutes'));
 app.use('/payments', require('./src_/routes_/paymentRoutes'));
