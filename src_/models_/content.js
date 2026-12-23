@@ -45,7 +45,7 @@ ownerType: {
 
 mediaType: {
   type: String,
-  enum: ["video", "image"],
+  enum: ["video", "image", "status"],
   default: "video",
 },
 

@@ -708,6 +708,7 @@ exports.getPublicProfile = async (req, res) => {
       Content.find({
         creatorId: user._id,
         status: "published",
+        mediaType: { $ne: "status" },
       })
         .select(
           "title description thumbnail previewUrl duration membership views visibility mediaType createdAt"
