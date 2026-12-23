@@ -360,6 +360,71 @@ exports.getSitemap = async (_req, res) => {
   }
 };
 
+exports.submitContact = async (req, res) => {
+  try {
+    const { name, email, subject, message } = req.body || {};
+    const cleanName = String(name || "").trim();
+    const cleanEmail = String(email || "").trim();
+    const cleanSubject = String(subject || "General").trim().slice(0, 120);
+    const cleanMessage = String(message || "").trim();
+
+    if (!cleanName || !cleanEmail || !cleanMessage) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email and message are required.",
+      });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email.",
+      });
+    }
+    if (cleanMessage.length > 4000) {
+      return res.status(400).json({
+        success: false,
+        message: "Message is too long.",
+      });
+    }
+
+    const to =
+      process.env.CONTACT_INBOX ||
+      process.env.MAIL_FROM_EMAIL ||
+      process.env.EMAIL_FROM;
+
+    const body = `New contact form submission\n\nFrom: ${cleanName} <${cleanEmail}>\nSubject: ${cleanSubject}\n\n${cleanMessage}\n\n--\nIP: ${req.ip || ""}\nUser-Agent: ${req.get("user-agent") || ""}`;
+
+    try {
+      const { sendEmail } = require("../utils_/mailer");
+      if (typeof sendEmail === "function" && to) {
+        const html = `<p><strong>From:</strong> ${cleanName} &lt;${cleanEmail}&gt;</p>
+<p><strong>Subject:</strong> ${cleanSubject}</p>
+<pre style="white-space:pre-wrap;font-family:inherit">${cleanMessage.replace(/</g, "&lt;")}</pre>
+<hr/>
+<p style="color:#888;font-size:12px">IP: ${req.ip || ""}<br/>User-Agent: ${(req.get("user-agent") || "").replace(/</g, "&lt;")}</p>`;
+        await sendEmail({
+          to,
+          subject: `[Contact] ${cleanSubject} — ${cleanName}`,
+          html,
+        });
+      } else {
+        console.log("CONTACT MESSAGE:", body);
+      }
+    } catch (mailErr) {
+      console.error("Contact email failed:", mailErr?.message || mailErr);
+      console.log("CONTACT MESSAGE:", body);
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error("submitContact error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Could not send message.",
+    });
+  }
+};
+
 exports.getRobots = (_req, res) => {
   const frontendBase =
     process.env.FRONTEND_URL || "https://brysontyler.com";

@@ -10,6 +10,7 @@ const {
     getProfileOg,
     getSitemap,
     getRobots,
+    submitContact,
 } = require("../controllers_/publicController");
 
 router.get("/stats", getPublicStats);
@@ -20,5 +21,6 @@ router.get("/categories", getPublicCategories);
 router.get("/og/profile/:username", getProfileOg);
 router.get("/sitemap.xml", getSitemap);
 router.get("/robots.txt", getRobots);
+router.post("/contact", submitContact);
 
 module.exports = router;
