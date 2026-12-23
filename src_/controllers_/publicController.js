@@ -188,20 +188,28 @@ exports.getPublicCategories = async (req, res) => {
 
 exports.getPublicLive = async (req, res) => {
   try {
-    const sessions = await LiveSession.find({
-      isLive: true,
-    })
-      .populate(
-        "creatorId",
-        "name profileImage creatorApplication.stageName"
-      )
-      .sort({ createdAt: -1 })
-      .limit(12);
+    const populateFields =
+      "name profileImage creatorApplication.stageName";
+
+    const [sessions, upcoming] = await Promise.all([
+      LiveSession.find({ isLive: true })
+        .populate("creatorId", populateFields)
+        .sort({ createdAt: -1 })
+        .limit(12),
+      LiveSession.find({
+        status: "scheduled",
+        scheduledDate: { $gte: new Date() },
+      })
+        .populate("creatorId", populateFields)
+        .sort({ scheduledDate: 1 })
+        .limit(6),
+    ]);
 
     res.json({
       success: true,
       count: sessions.length,
       sessions,
+      upcoming,
     });
   } catch (error) {
     res.status(500).json({
