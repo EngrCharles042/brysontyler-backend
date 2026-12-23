@@ -685,6 +685,16 @@ case "membership": {
     ==========================
     */
 
+    if (
+        ["subscription", "tip"].includes(payment.paymentType) &&
+        !payment.platformFee
+    ) {
+        const feeRate = Number(process.env.PLATFORM_FEE_RATE || 0.2);
+        const fee = Math.round(payment.amount * feeRate * 100) / 100;
+        payment.platformFee = fee;
+        payment.netAmount = Math.max(0, payment.amount - fee);
+    }
+
     payment.completed = true;
 
     payment.paymentStatus = "finished";

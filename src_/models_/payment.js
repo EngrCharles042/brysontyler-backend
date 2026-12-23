@@ -42,6 +42,16 @@ const PaymentSchema = new mongoose.Schema(
       required: true,
     },
 
+    platformFee: {
+      type: Number,
+      default: 0,
+    },
+
+    netAmount: {
+      type: Number,
+      default: 0,
+    },
+
     currency: {
       type: String,
       default: "USD",

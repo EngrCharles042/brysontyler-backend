@@ -2,6 +2,7 @@ const Payout = require("../models_/payouts");
 const Payment = require("../models_/payment");
 
 const MIN_WITHDRAWAL = Number(process.env.MIN_WITHDRAWAL_USD || 20);
+const FEE_RATE = Number(process.env.PLATFORM_FEE_RATE || 0.2);
 
 const EARNING_TYPES = ["subscription", "tip"];
 const OUTSTANDING_STATUSES = [
@@ -10,6 +11,17 @@ const OUTSTANDING_STATUSES = [
   "processing",
   "paid",
 ];
+
+const netFor = (p) => {
+  if (p.netAmount && p.netAmount > 0) return p.netAmount;
+  const fee = Math.round(p.amount * FEE_RATE * 100) / 100;
+  return Math.max(0, p.amount - fee);
+};
+
+const feeFor = (p) => {
+  if (p.platformFee && p.platformFee > 0) return p.platformFee;
+  return Math.round(p.amount * FEE_RATE * 100) / 100;
+};
 
 const computeEarnings = async (creatorId) => {
   const [earningsAgg, payoutsAgg] = await Promise.all([
@@ -24,7 +36,20 @@ const computeEarnings = async (creatorId) => {
       {
         $group: {
           _id: null,
-          total: { $sum: "$amount" },
+          total: {
+            $sum: {
+              $cond: [
+                { $gt: ["$netAmount", 0] },
+                "$netAmount",
+                {
+                  $subtract: [
+                    "$amount",
+                    { $multiply: ["$amount", FEE_RATE] },
+                  ],
+                },
+              ],
+            },
+          },
         },
       },
     ]),
@@ -197,6 +222,69 @@ exports.requestPayout = async (req, res) => {
       success: true,
       message: "Payout requested.",
       payout,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+exports.getMyStatements = async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, parseInt(req.query.limit, 10) || 25)
+    );
+    const skip = (page - 1) * limit;
+
+    const query = {
+      creatorId: req.user._id,
+      paymentType: { $in: EARNING_TYPES },
+      paymentStatus: "finished",
+    };
+
+    const [rows, total] = await Promise.all([
+      Payment.find(query)
+        .populate("userId", "name creatorApplication.stageName")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Payment.countDocuments(query),
+    ]);
+
+    const statements = rows.map((p) => {
+      const fan = p.userId || {};
+      const stageName = fan?.creatorApplication?.stageName;
+      const fallback = `u${String(fan._id || "").slice(-8)}`;
+      const fanLabel = stageName || fan.name || fallback;
+      const fanUsername = stageName || null;
+      return {
+        _id: p._id,
+        createdAt: p.createdAt,
+        paymentType: p.paymentType,
+        amount: p.amount,
+        fee: feeFor(p),
+        net: netFor(p),
+        currency: p.currency || "USD",
+        fan: {
+          id: fan._id || null,
+          label: fanLabel,
+          username: fanUsername,
+        },
+      };
+    });
+
+    res.json({
+      success: true,
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+      statements,
     });
   } catch (err) {
     res.status(500).json({
