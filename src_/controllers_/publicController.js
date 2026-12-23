@@ -120,6 +120,72 @@ exports.getPublicCreators = async (req, res) => {
   }
 };
 
+exports.getPublicSearch = async (req, res) => {
+  try {
+    const { q, category, mediaType } = req.query;
+    const limit = Math.min(
+      parseInt(req.query.limit, 10) || 24,
+      60
+    );
+
+    const filter = { status: "published" };
+
+    if (q) {
+      const rx = new RegExp(q.trim(), "i");
+      filter.$or = [
+        { title: rx },
+        { description: rx },
+        { tags: rx },
+      ];
+    }
+
+    if (category && category.toLowerCase() !== "all") {
+      filter.category = category;
+    }
+
+    if (mediaType && ["video", "image"].includes(mediaType)) {
+      filter.mediaType = mediaType;
+    }
+
+    const content = await Content.find(filter)
+      .populate(
+        "creatorId",
+        "name profileImage creatorApplication.stageName"
+      )
+      .sort({ createdAt: -1 })
+      .limit(limit);
+
+    res.json({
+      success: true,
+      count: content.length,
+      content,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+  }
+};
+
+exports.getPublicCategories = async (req, res) => {
+  try {
+    const categories = await Content.distinct("category", {
+      status: "published",
+    });
+
+    res.json({
+      success: true,
+      categories: categories.filter(Boolean).sort(),
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+  }
+};
+
 exports.getPublicLive = async (req, res) => {
   try {
     const sessions = await LiveSession.find({
