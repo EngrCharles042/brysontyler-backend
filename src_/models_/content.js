@@ -200,6 +200,17 @@ participantConsentStatus: {
     type: Boolean,
     default: true,
   },
+
+  poll: {
+    question: { type: String, default: "" },
+    options: [
+      {
+        text: { type: String, required: true },
+        votes: { type: Number, default: 0 },
+      },
+    ],
+    endsAt: { type: Date, default: null },
+  },
 reviewComment: {
     type: String,
     default: "",
