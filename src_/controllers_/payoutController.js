@@ -1,5 +1,6 @@
 const Payout = require("../models_/payouts");
 const Payment = require("../models_/payment");
+const User = require("../models_/user");
 
 const MIN_WITHDRAWAL = Number(process.env.MIN_WITHDRAWAL_USD || 20);
 const FEE_RATE = Number(process.env.PLATFORM_FEE_RATE || 0.2);
@@ -248,7 +249,6 @@ exports.getMyStatements = async (req, res) => {
 
     const [rows, total] = await Promise.all([
       Payment.find(query)
-        .populate("userId", "name creatorApplication.stageName")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -256,11 +256,24 @@ exports.getMyStatements = async (req, res) => {
       Payment.countDocuments(query),
     ]);
 
+    const fanIds = [...new Set(rows.map((p) => String(p.userId)).filter(Boolean))];
+    const fans = fanIds.length
+      ? await User.find({ _id: { $in: fanIds } })
+          .select("name creatorApplication.stageName")
+          .lean()
+      : [];
+    const fanById = new Map(fans.map((f) => [String(f._id), f]));
+
+    const anonLabel = (id) => {
+      const str = String(id || "");
+      return str ? `u${str.slice(-8)}` : "anonymous";
+    };
+
     const statements = rows.map((p) => {
-      const fan = p.userId || {};
+      const rawId = p.userId ? String(p.userId) : null;
+      const fan = rawId ? fanById.get(rawId) : null;
       const stageName = fan?.creatorApplication?.stageName;
-      const fallback = `u${String(fan._id || "").slice(-8)}`;
-      const fanLabel = stageName || fan.name || fallback;
+      const fanLabel = stageName || fan?.name || anonLabel(rawId);
       const fanUsername = stageName || null;
       return {
         _id: p._id,
@@ -271,7 +284,7 @@ exports.getMyStatements = async (req, res) => {
         net: netFor(p),
         currency: p.currency || "USD",
         fan: {
-          id: fan._id || null,
+          id: rawId,
           label: fanLabel,
           username: fanUsername,
         },

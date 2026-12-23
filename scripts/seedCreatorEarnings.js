@@ -42,6 +42,20 @@ const randomDateWithinDays = (days) => {
   return new Date(now - offset);
 };
 
+const ensureTestFan = async (name) => {
+  const email = `test_${name.toLowerCase()}_fan@brysontyler.test`;
+  let fan = await User.findOne({ email });
+  if (!fan) {
+    fan = await User.create({
+      name,
+      email,
+      password: `TEST_SEED_${Date.now()}_${Math.random()}`,
+      role: "fan",
+    });
+  }
+  return fan;
+};
+
 const seed = async (email, totalUsd, rows) => {
   const creator = await User.findOne({ email: email.toLowerCase() });
   if (!creator) {
@@ -54,6 +68,8 @@ const seed = async (email, totalUsd, rows) => {
     );
   }
 
+  const fanPool = await Promise.all(TEST_FANS.map(ensureTestFan));
+
   const perRow = Math.max(5, Math.floor(totalUsd / rows));
   const payments = [];
 
@@ -63,11 +79,11 @@ const seed = async (email, totalUsd, rows) => {
       paymentType === "subscription" ? perRow : randInt(2, 25);
     const fee = Math.round(amount * FEE_RATE * 100) / 100;
     const net = Math.max(0, amount - fee);
-    const fakeFanId = new mongoose.Types.ObjectId();
+    const fan = pick(fanPool);
     const ts = Date.now();
 
     payments.push({
-      userId: fakeFanId,
+      userId: fan._id,
       creatorId: creator._id,
       paymentType,
       amount,
@@ -98,11 +114,16 @@ const cleanup = async (email) => {
     console.error(`No user found for email: ${email}`);
     process.exit(1);
   }
-  const res = await Payment.deleteMany({
+  const paymentRes = await Payment.deleteMany({
     creatorId: creator._id,
     orderId: { $regex: /^TEST_SEED_/ },
   });
-  console.log(`Removed ${res.deletedCount} seeded payments for ${creator.email}`);
+  const userRes = await User.deleteMany({
+    email: { $regex: /^test_.*_fan@brysontyler\.test$/ },
+  });
+  console.log(
+    `Removed ${paymentRes.deletedCount} seeded payments for ${creator.email} and ${userRes.deletedCount} test fan accounts.`
+  );
 };
 
 const main = async () => {
