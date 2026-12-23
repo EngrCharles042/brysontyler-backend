@@ -225,6 +225,17 @@ const SITE_NAME = "Bryson Tyler";
 const DEFAULT_IMAGE =
   "https://res.cloudinary.com/zy7u4nqi/image/upload/v1783268228/favicon2_tzcc8h.jpg";
 
+const toOgImage = (url) => {
+  if (!url || typeof url !== "string") return DEFAULT_IMAGE;
+  if (url.includes("res.cloudinary.com") && url.includes("/upload/")) {
+    return url.replace(
+      "/upload/",
+      "/upload/c_fill,g_auto,w_1200,h_630,f_auto,q_auto/"
+    );
+  }
+  return url;
+};
+
 const renderOgPage = ({ title, description, image, url, type = "profile" }) => `<!doctype html>
 <html lang="en">
 <head>
@@ -282,7 +293,7 @@ exports.getProfileOg = async (req, res) => {
     const bio =
       user.creatorApplication?.bio ||
       `Follow ${displayName} on ${SITE_NAME} for exclusive videos, livestreams and members-only content.`;
-    const image = user.coverImage || user.profileImage || DEFAULT_IMAGE;
+    const image = toOgImage(user.coverImage || user.profileImage);
 
     return res.type("html").send(
       renderOgPage({
