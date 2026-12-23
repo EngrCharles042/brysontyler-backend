@@ -309,6 +309,32 @@ const UserSchema = new mongoose.Schema(
         type: String,
       },
     ],
+
+    // ==========================
+    // REFERRAL
+    // ==========================
+
+    referralCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
+
+    referredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+
+    referralStats: {
+      count: { type: Number, default: 0 },
+      earnings: { type: Number, default: 0 },
+      pendingEarnings: { type: Number, default: 0 },
+      lifetimeEarnings: { type: Number, default: 0 },
+      withdrawn: { type: Number, default: 0 },
+    },
   },
   {
     timestamps: true,

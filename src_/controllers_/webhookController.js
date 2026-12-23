@@ -3,6 +3,45 @@ const Subscription = require('../models_/subscription');
 const crypto = require("crypto");
 const Payment = require("../models_/payment");
 const Membership = require("../models_/membership");
+const Referral = require("../models_/referral");
+const { REFERRAL_RATE } = require("../utils_/referral");
+
+const creditReferrerFor = async (payment, source) => {
+  try {
+    if (!payment?.userId || !payment?.amount) return;
+
+    const referred = await User.findById(payment.userId).select("referredBy");
+    if (!referred?.referredBy) return;
+
+    const existing = await Referral.findOne({ payment: payment._id });
+    if (existing) return;
+
+    const amount = Math.round(Number(payment.amount) * REFERRAL_RATE * 100) / 100;
+    if (!(amount > 0)) return;
+
+    await Referral.create({
+      referrer: referred.referredBy,
+      referred: referred._id,
+      payment: payment._id,
+      source,
+      amount,
+      rate: REFERRAL_RATE,
+      status: "available",
+    });
+
+    await User.updateOne(
+      { _id: referred.referredBy },
+      {
+        $inc: {
+          "referralStats.earnings": amount,
+          "referralStats.lifetimeEarnings": amount,
+        },
+      }
+    );
+  } catch (err) {
+    console.error("creditReferrerFor error:", err?.message || err);
+  }
+};
 
 
 exports.nowPaymentsWebhook = async (req, res) => {
@@ -105,6 +144,8 @@ if (
         }
     );
 
+    creditReferrerFor(payment, "membership").catch(() => {});
+
 }
 
         if (payment_status !== "finished") {
@@ -150,6 +191,8 @@ if (
                 }
 
             );
+
+            creditReferrerFor(payment, "subscription").catch(() => {});
 
         }
 

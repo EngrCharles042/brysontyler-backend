@@ -14,7 +14,7 @@ const {
 
 exports.register = async (req, res) => {
 try {
-const { name, email, password, role } = req.body;
+const { name, email, password, role, ref } = req.body;
 
 if (!name || !email || !password) {
     return res.status(400).json({
@@ -54,6 +54,12 @@ if(password.length < 8){
 }
 const hashedPassword = await bcrypt.hash(password, 10);
 
+const { resolveReferrerFromCode, ensureReferralCode } = require("../utils_/referral");
+let referrer = null;
+if (ref) {
+    referrer = await resolveReferrerFromCode(ref);
+}
+
 const user = new User({
     name: cleanName,
     email: cleanEmail,
@@ -63,6 +69,7 @@ const user = new User({
         plan: requestedRole === "fan" ? platform.defaultMembership : "FREE",
         status: "active",
     },
+    referredBy: referrer ? referrer._id : null,
 });
 if (!name || !email || !password) {
     return res.status(400).json({
@@ -70,6 +77,20 @@ if (!name || !email || !password) {
     });
 }
 await user.save();
+
+try {
+  await ensureReferralCode(user);
+} catch (err) {
+  console.error("Referral code generation failed:", err.message);
+}
+
+if (referrer) {
+  User.updateOne(
+    { _id: referrer._id },
+    { $inc: { "referralStats.count": 1 } }
+  ).catch(() => {});
+}
+
 try {
   await sendWelcomeEmail(user);
 
