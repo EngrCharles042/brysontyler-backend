@@ -8,7 +8,7 @@ const {
     getLiveSessionById,
     joinLiveSession,
     leaveLiveSession,
-    endLiveSession,likeLive,tipLive,deleteLiveSession
+    endLiveSession,likeLive,tipLive,deleteLiveSession,updateLiveGoal
 } = require("../controllers_/liveController");
 
 const auth = require("../middleware_/authMiddleware");
@@ -67,4 +67,6 @@ router.delete(
 router.post("/:id/like", auth, likeLive);
 
 router.post("/:id/tip", auth, tipLive);
+
+router.patch("/:id/goal", auth, role(["creator"]), updateLiveGoal);
 module.exports = router;

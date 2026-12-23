@@ -155,6 +155,17 @@ likedBy: [{
         default:0
     },
 
+    goal:{
+        amount:{
+            type:Number,
+            default:0
+        },
+        description:{
+            type:String,
+            default:""
+        }
+    },
+
     earnings:{
         type:Number,
         default:0

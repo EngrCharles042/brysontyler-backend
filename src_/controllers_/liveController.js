@@ -418,6 +418,54 @@ exports.tipLive = async (req, res) => {
 
 };
 
+exports.updateLiveGoal = async (req, res) => {
+    try {
+        const { amount, description } = req.body || {};
+        const session = await LiveSession.findById(req.params.id);
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                message: "Live session not found.",
+            });
+        }
+
+        if (session.creatorId.toString() !== req.user._id.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the host can set the goal.",
+            });
+        }
+
+        const parsedAmount = Number(amount);
+        if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid goal amount.",
+            });
+        }
+
+        session.goal = {
+            amount: parsedAmount,
+            description: String(description || "").slice(0, 120),
+        };
+
+        await session.save();
+
+        res.json({
+            success: true,
+            goal: session.goal,
+            tips: session.tips,
+        });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            success: false,
+            message: "Server Error",
+        });
+    }
+};
+
 exports.deleteLiveSession = async (req, res) => {
     try {
         const session = await LiveSession.findById(req.params.id);
