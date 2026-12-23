@@ -681,16 +681,21 @@ exports.getPublicProfile = async (req, res) => {
       });
     }
 
-    const videos = await Content.find({
-      creatorId: user._id,
-      status: "published",
-    })
-      .select(
-        "title description thumbnail previewUrl duration membership views visibility mediaType createdAt"
-      )
-      .sort({ createdAt: -1 })
-      .limit(12)
-      .lean();
+    const Follow = require("../models_/follow");
+
+    const [videos, followerCount] = await Promise.all([
+      Content.find({
+        creatorId: user._id,
+        status: "published",
+      })
+        .select(
+          "title description thumbnail previewUrl duration membership views visibility mediaType createdAt"
+        )
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .lean(),
+      Follow.countDocuments({ creator: user._id }),
+    ]);
 
     res.json({
       success: true,
@@ -698,6 +703,7 @@ exports.getPublicProfile = async (req, res) => {
       videos,
       stats: {
         totalVideos: videos.length,
+        followerCount,
       },
     });
   } catch (err) {

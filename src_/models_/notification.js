@@ -38,6 +38,11 @@ const NotificationSchema = new mongoose.Schema(
         "subscription_started",
         "subscription_cancelled",
 
+        // Follows
+        "new_follower",
+        "followed_creator_live",
+        "followed_creator_content",
+
         // Payments
         "payment_successful",
         "payment_failed",
