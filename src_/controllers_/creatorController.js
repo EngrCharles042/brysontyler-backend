@@ -2,24 +2,109 @@ const Content = require('../models_/content');
 const User = require("../models_/user");
 const Subscription = require("../models_/subscription");
 const Payment = require("../models_/payment");
+const mongoose = require("mongoose");
+
+const EARNING_TYPES = ["subscription", "tip"];
+const FEE_RATE = Number(process.env.PLATFORM_FEE_RATE || 0.2);
+
+const netExpr = {
+    $cond: [
+        { $gt: ["$netAmount", 0] },
+        "$netAmount",
+        {
+            $subtract: [
+                "$amount",
+                { $multiply: ["$amount", FEE_RATE] },
+            ],
+        },
+    ],
+};
 
 async function sumCreatorEarnings(creatorId) {
     const result = await Payment.aggregate([
         {
             $match: {
-                creatorId: new (require("mongoose").Types.ObjectId)(creatorId),
+                creatorId: new mongoose.Types.ObjectId(creatorId),
+                paymentType: { $in: EARNING_TYPES },
                 paymentStatus: "finished",
             },
         },
         {
             $group: {
                 _id: null,
-                total: { $sum: "$amount" },
+                total: { $sum: netExpr },
             },
         },
     ]);
 
     return result[0]?.total || 0;
+}
+
+async function creatorEarningsBuckets(creatorId) {
+    const now = new Date();
+    const startOfDay = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate()
+    ));
+    const startOfMonth = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        1
+    ));
+    // Rolling 7-day window ending now
+    const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const result = await Payment.aggregate([
+        {
+            $match: {
+                creatorId: new mongoose.Types.ObjectId(creatorId),
+                paymentType: { $in: EARNING_TYPES },
+                paymentStatus: "finished",
+            },
+        },
+        {
+            $group: {
+                _id: null,
+                total: { $sum: netExpr },
+                today: {
+                    $sum: {
+                        $cond: [
+                            { $gte: ["$createdAt", startOfDay] },
+                            netExpr,
+                            0,
+                        ],
+                    },
+                },
+                week: {
+                    $sum: {
+                        $cond: [
+                            { $gte: ["$createdAt", startOfWeek] },
+                            netExpr,
+                            0,
+                        ],
+                    },
+                },
+                month: {
+                    $sum: {
+                        $cond: [
+                            { $gte: ["$createdAt", startOfMonth] },
+                            netExpr,
+                            0,
+                        ],
+                    },
+                },
+            },
+        },
+    ]);
+
+    const row = result[0] || {};
+    return {
+        total: row.total || 0,
+        today: row.today || 0,
+        week: row.week || 0,
+        month: row.month || 0,
+    };
 }
 
 
@@ -156,7 +241,7 @@ exports.getAnalytics = async (req, res) => {
             creatorId: req.user._id
         });
 
-        const totalEarnings = await sumCreatorEarnings(req.user._id);
+        const buckets = await creatorEarningsBuckets(req.user._id);
 
         const totalSubscribers = await Subscription.countDocuments({
             creatorId: req.user._id,
@@ -167,7 +252,10 @@ exports.getAnalytics = async (req, res) => {
             success: true,
             analytics: {
                 totalContent,
-                totalEarnings,
+                totalEarnings: buckets.total,
+                todayEarnings: buckets.today,
+                weeklyEarnings: buckets.week,
+                monthlyEarnings: buckets.month,
                 totalSubscribers,
                 coinBalance: req.user.coinBalance
             }
