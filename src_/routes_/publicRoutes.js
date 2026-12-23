@@ -7,6 +7,9 @@ const {
     getPublicLive,
     getPublicSearch,
     getPublicCategories,
+    getProfileOg,
+    getSitemap,
+    getRobots,
 } = require("../controllers_/publicController");
 
 router.get("/stats", getPublicStats);
@@ -14,5 +17,8 @@ router.get("/creators", getPublicCreators);
 router.get("/live", getPublicLive);
 router.get("/search", getPublicSearch);
 router.get("/categories", getPublicCategories);
+router.get("/og/profile/:username", getProfileOg);
+router.get("/sitemap.xml", getSitemap);
+router.get("/robots.txt", getRobots);
 
 module.exports = router;

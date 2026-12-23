@@ -210,3 +210,153 @@ exports.getPublicLive = async (req, res) => {
     });
   }
 };
+
+const Follow = require("../models_/follow");
+
+const htmlEscape = (str = "") =>
+  String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const SITE_NAME = "Bryson Tyler";
+const DEFAULT_IMAGE =
+  "https://res.cloudinary.com/zy7u4nqi/image/upload/v1783268228/favicon2_tzcc8h.jpg";
+
+const renderOgPage = ({ title, description, image, url, type = "profile" }) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>${htmlEscape(title)}</title>
+<meta name="description" content="${htmlEscape(description)}" />
+<meta name="robots" content="index,follow" />
+<link rel="canonical" href="${htmlEscape(url)}" />
+<meta property="og:site_name" content="${SITE_NAME}" />
+<meta property="og:type" content="${htmlEscape(type)}" />
+<meta property="og:title" content="${htmlEscape(title)}" />
+<meta property="og:description" content="${htmlEscape(description)}" />
+<meta property="og:image" content="${htmlEscape(image)}" />
+<meta property="og:url" content="${htmlEscape(url)}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${htmlEscape(title)}" />
+<meta name="twitter:description" content="${htmlEscape(description)}" />
+<meta name="twitter:image" content="${htmlEscape(image)}" />
+<meta http-equiv="refresh" content="0;url=${htmlEscape(url)}" />
+</head>
+<body><p>Redirecting to <a href="${htmlEscape(url)}">${htmlEscape(title)}</a>...</p></body>
+</html>`;
+
+exports.getProfileOg = async (req, res) => {
+  try {
+    const { username } = req.params;
+    const frontendBase =
+      process.env.FRONTEND_URL || "https://brysontyler.com";
+    const canonical = `${frontendBase.replace(/\/$/, "")}/profile/${encodeURIComponent(
+      username
+    )}`;
+
+    const user = await User.findOne({
+      $or: [
+        { "creatorApplication.stageName": username },
+        { name: new RegExp(`^${username}$`, "i") },
+      ],
+    }).select(
+      "name profileImage coverImage creatorApplication.stageName creatorApplication.bio"
+    );
+
+    if (!user) {
+      return res.status(404).type("html").send(
+        renderOgPage({
+          title: `Profile not found — ${SITE_NAME}`,
+          description: "This profile could not be found.",
+          image: DEFAULT_IMAGE,
+          url: canonical,
+        })
+      );
+    }
+
+    const displayName =
+      user.creatorApplication?.stageName || user.name || "Creator";
+    const bio =
+      user.creatorApplication?.bio ||
+      `Follow ${displayName} on ${SITE_NAME} for exclusive videos, livestreams and members-only content.`;
+    const image = user.coverImage || user.profileImage || DEFAULT_IMAGE;
+
+    return res.type("html").send(
+      renderOgPage({
+        title: `${displayName} — ${SITE_NAME}`,
+        description: bio,
+        image,
+        url: canonical,
+        type: "profile",
+      })
+    );
+  } catch (err) {
+    console.error("getProfileOg error:", err);
+    return res.status(500).type("html").send(
+      renderOgPage({
+        title: SITE_NAME,
+        description: "Premium creator experiences.",
+        image: DEFAULT_IMAGE,
+        url: process.env.FRONTEND_URL || "https://brysontyler.com",
+      })
+    );
+  }
+};
+
+exports.getSitemap = async (_req, res) => {
+  try {
+    const frontendBase =
+      process.env.FRONTEND_URL || "https://brysontyler.com";
+    const base = frontendBase.replace(/\/$/, "");
+
+    const creators = await User.find({
+      role: "creator",
+      "creatorApproval.status": "approved",
+    })
+      .select("name creatorApplication.stageName updatedAt")
+      .lean();
+
+    const staticUrls = ["", "/creators", "/all-streams", "/search", "/login", "/signup"];
+    const urls = [
+      ...staticUrls.map(
+        (p) =>
+          `<url><loc>${base}${p}</loc><changefreq>daily</changefreq></url>`
+      ),
+      ...creators.map((c) => {
+        const slug =
+          c.creatorApplication?.stageName || c.name || "";
+        if (!slug) return "";
+        const lastmod = c.updatedAt
+          ? new Date(c.updatedAt).toISOString()
+          : "";
+        return `<url><loc>${base}/profile/${encodeURIComponent(
+          slug
+        )}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<changefreq>weekly</changefreq></url>`;
+      }),
+    ].filter(Boolean);
+
+    res.type("application/xml").send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join(
+        "\n"
+      )}\n</urlset>`
+    );
+  } catch (err) {
+    console.error("getSitemap error:", err);
+    res.status(500).type("text/plain").send("sitemap error");
+  }
+};
+
+exports.getRobots = (_req, res) => {
+  const frontendBase =
+    process.env.FRONTEND_URL || "https://brysontyler.com";
+  const base = frontendBase.replace(/\/$/, "");
+  const apiBase =
+    process.env.API_PUBLIC_URL ||
+    "https://brysontyler-backend.onrender.com";
+  res.type("text/plain").send(
+    `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /admin/\nDisallow: /adminlogin\n\nSitemap: ${apiBase.replace(/\/$/, "")}/public/sitemap.xml\n`
+  );
+};
