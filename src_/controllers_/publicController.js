@@ -362,9 +362,10 @@ exports.getSitemap = async (_req, res) => {
 
 exports.submitContact = async (req, res) => {
   try {
-    const { name, email, subject, message } = req.body || {};
+    const { name, email, username, subject, message } = req.body || {};
     const cleanName = String(name || "").trim();
     const cleanEmail = String(email || "").trim();
+    const cleanUsername = String(username || "").trim().slice(0, 60);
     const cleanSubject = String(subject || "General").trim().slice(0, 120);
     const cleanMessage = String(message || "").trim();
 
@@ -392,12 +393,13 @@ exports.submitContact = async (req, res) => {
       process.env.MAIL_FROM_EMAIL ||
       process.env.EMAIL_FROM;
 
-    const body = `New contact form submission\n\nFrom: ${cleanName} <${cleanEmail}>\nSubject: ${cleanSubject}\n\n${cleanMessage}\n\n--\nIP: ${req.ip || ""}\nUser-Agent: ${req.get("user-agent") || ""}`;
+    const body = `New contact form submission\n\nFrom: ${cleanName} <${cleanEmail}>\n${cleanUsername ? `Username: ${cleanUsername}\n` : ""}Subject: ${cleanSubject}\n\n${cleanMessage}\n\n--\nIP: ${req.ip || ""}\nUser-Agent: ${req.get("user-agent") || ""}`;
 
     try {
       const { sendEmail } = require("../utils_/mailer");
       if (typeof sendEmail === "function" && to) {
         const html = `<p><strong>From:</strong> ${cleanName} &lt;${cleanEmail}&gt;</p>
+${cleanUsername ? `<p><strong>Username:</strong> ${cleanUsername.replace(/</g, "&lt;")}</p>` : ""}
 <p><strong>Subject:</strong> ${cleanSubject}</p>
 <pre style="white-space:pre-wrap;font-family:inherit">${cleanMessage.replace(/</g, "&lt;")}</pre>
 <hr/>
