@@ -43,6 +43,10 @@ const NotificationSchema = new mongoose.Schema(
         "followed_creator_live",
         "followed_creator_content",
 
+        // Comments
+        "new_comment",
+        "comment_reply",
+
         // Payments
         "payment_successful",
         "payment_failed",

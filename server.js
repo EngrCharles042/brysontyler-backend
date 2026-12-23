@@ -48,6 +48,7 @@ app.use('/auth', require('./src_/routes_/authRoutes'));
 app.use('/public', require('./src_/routes_/publicRoutes'));
 app.use('/follow', require('./src_/routes_/followRoutes'));
 app.use('/push', require('./src_/routes_/pushRoutes'));
+app.use('/comments', require('./src_/routes_/commentRoutes'));
 app.use('/content', require('./src_/routes_/contentRoutes'));
 app.use('/kyc', require('./src_/routes_/kycRoutes'));
 app.use('/payments', require('./src_/routes_/paymentRoutes'));
