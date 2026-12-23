@@ -1,6 +1,7 @@
 const Follow = require("../models_/follow");
 const User = require("../models_/user");
 const Notification = require("../models_/notification");
+const { sendPushToUser } = require("../utils_/push");
 
 const isValidCreator = async (id) => {
   const creator = await User.findById(id).select(
@@ -46,6 +47,12 @@ exports.followCreator = async (req, res) => {
       type: "new_follower",
       title: "New follower",
       message: `${req.user.name || "Someone"} started following you.`,
+      link: "/dashboard/subscribers",
+    }).catch(() => {});
+
+    sendPushToUser(creatorId, {
+      title: "New follower",
+      body: `${req.user.name || "Someone"} started following you.`,
       link: "/dashboard/subscribers",
     }).catch(() => {});
 

@@ -5,6 +5,7 @@ const User = require("../models_/user");
 const { emitToUser } = require("../socket/socket");
 
 const { containsRestrictedContent } = require("../utils_/chatFilter");
+const { sendPushToUser } = require("../utils_/push");
 
 // Replace this with your own upload helper later.
 const cloudinary =
@@ -342,6 +343,13 @@ emitToUser (receiverId, "new-message", {
 });
 
 emitToUser(receiverId, "conversation-updated", conversation);
+
+sendPushToUser(receiverId, {
+    title: sender.name ? `New message from ${sender.name}` : "New message",
+    body: text || (messageType === "image" ? "Sent you an image" : "Sent you a video"),
+    link: `/dashboard/messages?conversation=${conversation._id}`,
+    tag: `conversation-${conversation._id}`,
+}).catch(() => {});
     /*
     Socket event
     will go here later.
