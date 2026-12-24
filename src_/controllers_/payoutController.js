@@ -77,11 +77,14 @@ const computeEarnings = async (creatorId) => {
     return acc;
   }, {});
 
-  const pendingPayout =
-    (byStatus.pending || 0) +
+  // "Pending" is only what still needs admin action. Once approved the
+  // money is committed to the creator, so it moves into the paid-out
+  // bucket (shown as "Withdrawn" on the creator wallet).
+  const pendingPayout = byStatus.pending || 0;
+  const paidOut =
     (byStatus.approved || 0) +
-    (byStatus.processing || 0);
-  const paidOut = byStatus.paid || 0;
+    (byStatus.processing || 0) +
+    (byStatus.paid || 0);
 
   const availableBalance = Math.max(
     0,

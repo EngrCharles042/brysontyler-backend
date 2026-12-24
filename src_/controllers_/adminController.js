@@ -166,6 +166,58 @@ exports.getStats = async (req, res) => {
 
 
     // --------------------------------------------------------
+    // REVENUE + PAYOUTS
+    // --------------------------------------------------------
+
+    const now = new Date();
+    const startOfToday = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    ));
+
+    const [revenueAgg, pendingPayoutsAgg] = await Promise.all([
+      Payment.aggregate([
+        {
+          $match: {
+            paymentStatus: "finished",
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+            today: {
+              $sum: {
+                $cond: [
+                  { $gte: ["$createdAt", startOfToday] },
+                  "$amount",
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      Payout.aggregate([
+        {
+          $match: { status: "pending" },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+          },
+        },
+      ]),
+    ]);
+
+    const totalRevenue = revenueAgg[0]?.total || 0;
+    const todaysRevenue = revenueAgg[0]?.today || 0;
+    const pendingPayouts = pendingPayoutsAgg[0]?.total || 0;
+
+
+    // --------------------------------------------------------
     // PENDING CREATORS
     // --------------------------------------------------------
 
@@ -460,11 +512,11 @@ exports.getStats = async (req, res) => {
 
         scheduledVideos,
 
-        totalRevenue: 0,
+        totalRevenue,
 
-        pendingPayouts: 0,
+        pendingPayouts,
 
-        todaysRevenue: 0,
+        todaysRevenue,
 
       },
 
