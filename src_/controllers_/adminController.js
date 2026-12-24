@@ -49,6 +49,28 @@ const CACHE_TTL = {
 };
 
 
+// Platform revenue = 20% cut on creator-earning payments
+// (subscription + tip), 100% on non-creator payments (coin
+// purchases, memberships, etc.). Uses stored platformFee when
+// present, else PLATFORM_FEE_RATE fallback.
+const FEE_RATE = Number(process.env.PLATFORM_FEE_RATE || 0.2);
+const CREATOR_EARNING_TYPES = ["subscription", "tip"];
+
+const platformFeeExpr = {
+  $cond: [
+    { $in: ["$paymentType", CREATOR_EARNING_TYPES] },
+    {
+      $cond: [
+        { $gt: ["$platformFee", 0] },
+        "$platformFee",
+        { $multiply: ["$amount", FEE_RATE] },
+      ],
+    },
+    "$amount",
+  ],
+};
+
+
 // ============================================================
 // INVALIDATE ADMIN CACHE
 // ============================================================
@@ -186,12 +208,12 @@ exports.getStats = async (req, res) => {
         {
           $group: {
             _id: null,
-            total: { $sum: "$amount" },
+            total: { $sum: platformFeeExpr },
             today: {
               $sum: {
                 $cond: [
                   { $gte: ["$createdAt", startOfToday] },
-                  "$amount",
+                  platformFeeExpr,
                   0,
                 ],
               },
@@ -2693,7 +2715,7 @@ exports.getAdminReports = async (req, res) => {
             _id: null,
 
             total: {
-              $sum: "$amount",
+              $sum: platformFeeExpr,
             },
           },
         },
@@ -2724,7 +2746,7 @@ exports.getAdminReports = async (req, res) => {
             _id: null,
 
             total: {
-              $sum: "$amount",
+              $sum: platformFeeExpr,
             },
           },
         },
@@ -2877,7 +2899,7 @@ exports.getAdminReports = async (req, res) => {
             },
 
             revenue: {
-              $sum: "$amount",
+              $sum: platformFeeExpr,
             },
           },
         },
