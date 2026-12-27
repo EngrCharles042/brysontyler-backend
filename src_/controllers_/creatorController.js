@@ -237,6 +237,8 @@ exports.updateProfile = async (req, res) => {
 exports.getAnalytics = async (req, res) => {
     try {
 
+        const creatorId = new mongoose.Types.ObjectId(req.user._id);
+
         const totalContent = await Content.countDocuments({
             creatorId: req.user._id
         });
@@ -248,6 +250,76 @@ exports.getAnalytics = async (req, res) => {
             status: "active"
         });
 
+        const [
+            revenueByType,
+            bestVideoDoc,
+            topFanAgg,
+            bestLiveDoc,
+        ] = await Promise.all([
+            Payment.aggregate([
+                {
+                    $match: {
+                        creatorId,
+                        paymentType: { $in: EARNING_TYPES },
+                        paymentStatus: "finished",
+                    },
+                },
+                {
+                    $group: {
+                        _id: "$paymentType",
+                        total: { $sum: netExpr },
+                    },
+                },
+            ]),
+            Content.findOne({
+                creatorId: req.user._id,
+                status: "published",
+                mediaType: "video",
+            })
+                .sort({ views: -1 })
+                .select("title views")
+                .lean(),
+            Payment.aggregate([
+                {
+                    $match: {
+                        creatorId,
+                        paymentType: { $in: EARNING_TYPES },
+                        paymentStatus: "finished",
+                        userId: { $ne: null },
+                    },
+                },
+                {
+                    $group: {
+                        _id: "$userId",
+                        total: { $sum: "$amount" },
+                    },
+                },
+                { $sort: { total: -1 } },
+                { $limit: 1 },
+            ]),
+            require("../models_/liveSession").findOne({
+                creatorId: req.user._id,
+            })
+                .sort({ peakViewers: -1, totalViewers: -1 })
+                .select("title peakViewers totalViewers")
+                .lean(),
+        ]);
+
+        const revenueByTypeMap = revenueByType.reduce((acc, row) => {
+            acc[row._id] = row.total;
+            return acc;
+        }, {});
+
+        let topFan = null;
+        if (topFanAgg[0]?._id) {
+            const fan = await User.findById(topFanAgg[0]._id)
+                .select("name creatorApplication.stageName")
+                .lean();
+            if (fan) {
+                topFan = fan.creatorApplication?.stageName || fan.name;
+            }
+        }
+
         res.json({
             success: true,
             analytics: {
@@ -257,7 +329,12 @@ exports.getAnalytics = async (req, res) => {
                 weeklyEarnings: buckets.week,
                 monthlyEarnings: buckets.month,
                 totalSubscribers,
-                coinBalance: req.user.coinBalance
+                coinBalance: req.user.coinBalance,
+                subscriptionRevenue: revenueByTypeMap.subscription || 0,
+                tipRevenue: revenueByTypeMap.tip || 0,
+                bestVideo: bestVideoDoc?.title || null,
+                topFan,
+                bestLive: bestLiveDoc?.title || null,
             }
         });
 
