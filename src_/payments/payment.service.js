@@ -271,6 +271,45 @@ const createSubscriptionPayment = async ({
         user._id
     );
 
+    // ===============================
+    // WALLET — immediate debit, no provider roundtrip
+    // ===============================
+    if (providerName === "wallet") {
+        const fan = await User.findById(user._id);
+        if (!fan) {
+            throw new Error("User not found.");
+        }
+
+        if ((fan.walletBalance || 0) < amount) {
+            throw new Error(
+                `Insufficient wallet balance. You need $${amount.toFixed(2)} but have $${(fan.walletBalance || 0).toFixed(2)}.`
+            );
+        }
+
+        fan.walletBalance = (fan.walletBalance || 0) - amount;
+        await fan.save();
+
+        const payment = await createPaymentRecord({
+            userId: user._id,
+            creatorId,
+            paymentType: "subscription",
+            amount,
+            currency: "USD",
+            provider: "wallet",
+            orderId,
+            invoice: { payment_status: "finished" },
+            description:
+                `Subscription to ${creator.stageName || creator.name}`,
+        });
+
+        await completePayment(payment);
+
+        return {
+            payment,
+            invoice: { paid: true, source: "wallet" },
+        };
+    }
+
     const invoice = await createInvoice({
 
         providerName,
