@@ -329,11 +329,22 @@ exports.updateSubscriptionPrice = async (req, res) => {
 
     if (price !== undefined) {
       const numericPrice = Number(price);
+      // Chain2Pay's multihosted minimum is $6 USD; other providers sit
+      // around that too. Enforce at the server boundary so a creator
+      // can't save a price the checkout will later refuse.
+      const minPrice = Number(process.env.MIN_SUBSCRIPTION_PRICE || 6);
 
       if (!Number.isFinite(numericPrice) || numericPrice < 0) {
         return res.status(400).json({
           success: false,
           message: "Valid subscription price is required.",
+        });
+      }
+
+      if (numericPrice > 0 && numericPrice < minPrice) {
+        return res.status(400).json({
+          success: false,
+          message: `Subscription price must be at least $${minPrice}.`,
         });
       }
 

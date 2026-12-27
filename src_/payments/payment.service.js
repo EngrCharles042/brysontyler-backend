@@ -262,8 +262,9 @@ const createSubscriptionPayment = async ({
         throw new Error("Invalid creator.");
     }
 
-    const amount =
-        creator.subscriptionPrice || 9.99;
+    const minPrice = Number(process.env.MIN_SUBSCRIPTION_PRICE || 6);
+    const rawPrice = Number(creator.subscriptionPrice) || 9.99;
+    const amount = Math.max(rawPrice, minPrice);
 
     const orderId = generateOrderId(
         "subscription",
