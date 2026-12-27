@@ -1,96 +1,58 @@
 const Subscription = require('../models_/subscription');
 const User = require("../models_/user");
+const paymentService = require("../payments/payment.service");
 
-exports.subscribeToCreator = async (req,res)=>{
+// Subscribing to a creator always goes through the payment pipeline now
+// so platform fees are taken, the Subscription row is created only after
+// the webhook confirms, and the creator shows up in analytics. The old
+// free-toggle behavior has been removed. Prefer POST /payments/subscription
+// going forward; this route delegates to it for backward compatibility.
+exports.subscribeToCreator = async (req, res) => {
 
-    try{
+    try {
 
-        const { creatorId, amount } = req.body;
+        const { creatorId, provider = "chain2pay" } = req.body;
 
-        if(!creatorId || !amount || amount <=0){
-
+        if (!creatorId) {
             return res.status(400).json({
-                error:"Creator and amount are required."
+                error: "creatorId is required.",
             });
-
         }
 
-        if(creatorId === req.user._id.toString()){
-
+        if (creatorId === req.user._id.toString()) {
             return res.status(400).json({
-                error:"You cannot subscribe to yourself."
+                error: "You cannot subscribe to yourself.",
             });
-
         }
 
-        const creator = await User.findById(creatorId);
-
-        if(!creator){
-
-            return res.status(404).json({
-                error:"Creator not found."
-            });
-
-        }
-
-        if(creator.role !== "creator"){
-
-            return res.status(400).json({
-                error:"User is not a creator."
-            });
-
-        }
-
-        const existingSubscription = await Subscription.findOne({
-
-            fanId:req.user._id,
-
+        const existing = await Subscription.findOne({
+            fanId: req.user._id,
             creatorId,
-
-            status:"active"
-
+            status: "active",
         });
 
-        if(existingSubscription){
-
+        if (existing) {
             return res.status(400).json({
-                error:"You are already subscribed."
+                error: "You are already subscribed.",
             });
-
         }
 
-        const subscription = await Subscription.create({
-
-            fanId:req.user._id,
-
+        const result = await paymentService.createSubscriptionPayment({
+            user: req.user,
             creatorId,
-
-            amount,
-
-            status:"active",
-
-            endDate:new Date(
-                Date.now() + 30*24*60*60*1000
-            )
-
+            providerName: provider,
         });
 
-        res.status(201).json({
-
-            success:true,
-
-            subscription
-
+        return res.status(201).json({
+            success: true,
+            payment: result.payment,
+            checkout: result.invoice,
         });
 
-    }
+    } catch (error) {
 
-    catch(error){
-
-        res.status(500).json({
-
-            error:error.message
-
+        return res.status(500).json({
+            error: error.message,
         });
 
     }
