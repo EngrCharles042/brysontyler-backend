@@ -9,6 +9,14 @@ const client = axios.create({
     },
 });
 
+const requireApiKey = () => {
+    if (!process.env.CHAIN2PAY_API_KEY) {
+        throw new Error(
+            "Crypto payments are not configured yet (CHAIN2PAY_API_KEY missing on the server)."
+        );
+    }
+};
+
 /**
  * Create a hosted checkout.
  *
@@ -20,10 +28,24 @@ const client = axios.create({
  * a regular Error so Express controllers can surface err.message.
  */
 const unwrapError = (err) => {
-    const chain2payMsg = err.response?.data?.error?.message;
+    // Full dump so Render logs show exactly what Chain2Pay sent back.
+    console.error("[chain2pay] request failed:", {
+        status: err.response?.status,
+        statusText: err.response?.statusText,
+        data: err.response?.data,
+        message: err.message,
+    });
+
+    const chain2payMsg = err.response?.data?.error?.message
+        || err.response?.data?.message
+        || err.response?.data?.error;
 
     if (chain2payMsg) {
-        const wrapped = new Error(chain2payMsg);
+        const wrapped = new Error(
+            typeof chain2payMsg === "string"
+                ? chain2payMsg
+                : JSON.stringify(chain2payMsg)
+        );
         wrapped.statusCode = err.response?.status;
         wrapped.chain2payErrorType = err.response?.data?.error?.type;
         throw wrapped;
@@ -40,6 +62,8 @@ exports.createInvoice = async ({
     callbackUrl,
     customerEmail,
 }) => {
+
+    requireApiKey();
 
     const payload = {
         amount: Number(amount),
