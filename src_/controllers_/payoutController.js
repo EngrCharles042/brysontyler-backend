@@ -58,6 +58,7 @@ const computeEarnings = async (creatorId) => {
       {
         $match: {
           creatorId,
+          kind: "creator_earnings",
           status: { $in: OUTSTANDING_STATUSES },
         },
       },
@@ -114,7 +115,10 @@ exports.getEarningsSummary = async (req, res) => {
 
 exports.getMyPayouts = async (req, res) => {
   try {
-    const payouts = await Payout.find({ creatorId: req.user._id })
+    const payouts = await Payout.find({
+      creatorId: req.user._id,
+      kind: "creator_earnings",
+    })
       .sort({ createdAt: -1 })
       .limit(100);
     res.json({ success: true, count: payouts.length, payouts });
@@ -217,6 +221,7 @@ exports.requestPayout = async (req, res) => {
 
     const payout = await Payout.create({
       creatorId: req.user._id,
+      kind: "creator_earnings",
       amount: amt,
       method,
       accountDetails: safeDetails,
@@ -315,6 +320,7 @@ exports.cancelMyPayout = async (req, res) => {
     const payout = await Payout.findOne({
       _id: req.params.id,
       creatorId: req.user._id,
+      kind: "creator_earnings",
     });
 
     if (!payout) {

@@ -17,6 +17,13 @@ const {
     getSubscriptions,getCreatorById,uploadBankReceipt
 } = require("../controllers_/fanController");
 
+const {
+  requestFanWithdrawal,
+  getMyFanWithdrawals,
+  getFanWithdrawalSummary,
+  cancelMyFanWithdrawal,
+} = require("../controllers_/fanWithdrawalController");
+
 router.get("/dashboard", auth, getDashboard);
 
 router.get("/profile", auth, getProfile);
@@ -58,4 +65,10 @@ router.patch(
   uploadReceipt.single("receipt"),
   uploadBankReceipt
 );
+
+router.get("/withdrawals/summary", auth, getFanWithdrawalSummary);
+router.get("/withdrawals/mine", auth, getMyFanWithdrawals);
+router.post("/withdrawals/request", auth, requestFanWithdrawal);
+router.patch("/withdrawals/:id/cancel", auth, cancelMyFanWithdrawal);
+
 module.exports = router;

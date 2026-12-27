@@ -2441,6 +2441,19 @@ exports.declinePayout = async (req, res) => {
     const reason =
       req.body.reason || "";
 
+    // Fan wallet withdrawals reserve funds from walletBalance when the
+    // request is created, so a decline must return them. Creator
+    // earnings payouts are backed by lifetimeEarnings math, not a
+    // held balance, so nothing to refund there.
+    if (payout.kind === "fan_wallet") {
+      const fan = await User.findById(payout.creatorId);
+      if (fan) {
+        fan.walletBalance =
+          Number(fan.walletBalance || 0) + payout.amount;
+        await fan.save();
+      }
+    }
+
     payout.status = "declined";
 
     payout.rejectionReason =

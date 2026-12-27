@@ -2,10 +2,20 @@ const mongoose = require("mongoose");
 
 const PayoutSchema = new mongoose.Schema(
   {
+    // Historically this field held a creator id. It now holds the id
+    // of whoever is requesting the payout — a creator withdrawing
+    // their earnings, or a fan withdrawing their wallet balance.
     creatorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+
+    kind: {
+      type: String,
+      enum: ["creator_earnings", "fan_wallet"],
+      default: "creator_earnings",
+      index: true,
     },
 
     amount: {
