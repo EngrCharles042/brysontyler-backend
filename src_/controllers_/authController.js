@@ -91,13 +91,15 @@ if (referrer) {
   ).catch(() => {});
 }
 
-try {
-  await sendWelcomeEmail(user);
-
-  await notifyAdminNewUser(user);
-} catch (err) {
-  console.error("Registration email failed:", err.message);
-}
+// Fire-and-forget: SMTP can hang for 30+s and would block the
+// response, causing the client to time out even though the user
+// was already saved above.
+sendWelcomeEmail(user).catch((err) =>
+  console.error("Welcome email failed:", err.message),
+);
+notifyAdminNewUser(user).catch((err) =>
+  console.error("Admin notify failed:", err.message),
+);
 
 const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 const safeUser = await User.findById(user._id).select("-password");
