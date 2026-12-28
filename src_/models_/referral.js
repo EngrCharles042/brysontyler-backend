@@ -18,7 +18,6 @@ const ReferralSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Payment",
       default: null,
-      index: true,
     },
     source: {
       type: String,
